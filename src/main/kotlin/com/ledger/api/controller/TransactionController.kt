@@ -80,11 +80,4 @@ class TransactionController(
         }
     }
 
-    @PostMapping(":batch")
-    fun batchPost(
-        @RequestHeader("X-Tenant-Id") tenantId: String,
-        @Valid @RequestBody request: BatchRequest
-    ): ResponseEntity<BatchResponse> {
-        return ResponseEntity.ok(txService.postBatch(tenantId, request))
-    }
 }
