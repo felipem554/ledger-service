@@ -74,6 +74,13 @@ tasks.withType<KotlinCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     systemProperty("spring.profiles.active", System.getProperty("spring.profiles.active") ?: "test")
+    // Docker Engine 25+ dropped support for API versions < 1.40. The docker-java
+    // client bundled with Testcontainers probes with an older default (1.32),
+    // which a modern daemon rejects ("client version is too old"). docker-java
+    // reads the negotiated version from the `api.version` system property, so pin
+    // it to a version the daemon supports. Override via -Dapi.version=… if needed.
+    systemProperty("api.version", System.getProperty("api.version") ?: "1.43")
+    environment("DOCKER_HOST", System.getenv("DOCKER_HOST") ?: "unix:///var/run/docker.sock")
 }
 
 tasks.test {
