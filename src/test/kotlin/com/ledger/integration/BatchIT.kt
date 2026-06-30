@@ -118,6 +118,59 @@ class BatchIT : BaseIntegrationTest() {
             .andExpect(jsonPath("$.version").value(50))
     }
 
+    @Test
+    fun `failed batch item rolls back without leaving partial state`() {
+        val goodKey = UUID.randomUUID().toString()
+        val badKey = UUID.randomUUID().toString()
+        // external_ref is VARCHAR(255); an over-long value passes request validation
+        // but fails on INSERT, mid-transaction, after the idempotency key is reserved.
+        val tooLongRef = "x".repeat(300)
+
+        val items = listOf(
+            BatchTransactionItem(
+                idempotencyKey = goodKey,
+                transaction = TransactionRequest(
+                    currency = "EUR",
+                    entries = listOf(
+                        EntryInput(accountA, Direction.DEBIT, 100),
+                        EntryInput(accountB, Direction.CREDIT, 100)
+                    )
+                )
+            ),
+            BatchTransactionItem(
+                idempotencyKey = badKey,
+                transaction = TransactionRequest(
+                    currency = "EUR",
+                    externalRef = tooLongRef,
+                    entries = listOf(
+                        EntryInput(accountA, Direction.DEBIT, 100),
+                        EntryInput(accountB, Direction.CREDIT, 100)
+                    )
+                )
+            )
+        )
+
+        mockMvc.perform(
+            post("/v1/transactions:batch")
+                .header("X-Tenant-Id", tenant)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(BatchRequest(items)))
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items[0].status").value("CREATED"))
+            .andExpect(jsonPath("$.items[1].status").value("FAILED"))
+
+        // The good item committed and reserved its idempotency key.
+        mockMvc.perform(get("/v1/idempotency/$goodKey").header("X-Tenant-Id", tenant))
+            .andExpect(status().isOk)
+
+        // The failed item ran in its own transaction, which rolled back entirely:
+        // its idempotency reservation must NOT survive. (Before the fix, postBatch's
+        // self-invocation bypassed @Transactional and this key would leak as CREATED.)
+        mockMvc.perform(get("/v1/idempotency/$badKey").header("X-Tenant-Id", tenant))
+            .andExpect(status().isNotFound)
+    }
+
     private fun createAccount(name: String, type: AccountType): String {
         val request = CreateAccountRequest(name = name, type = type, currency = "EUR")
         val result = mockMvc.perform(

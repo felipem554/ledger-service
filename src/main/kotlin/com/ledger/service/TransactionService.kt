@@ -203,27 +203,6 @@ class TransactionService(
         return response
     }
 
-    fun postBatch(tenantId: String, request: BatchRequest): BatchResponse {
-        val results = request.items.map { item ->
-            try {
-                val rawBody = objectMapper.writeValueAsString(item.transaction)
-                val result = postTransaction(tenantId, item.idempotencyKey, item.transaction, rawBody)
-                BatchResponseItem(item.idempotencyKey, BatchItemStatus.CREATED, result.txId)
-            } catch (e: IdempotencyReplayException) {
-                BatchResponseItem(item.idempotencyKey, BatchItemStatus.REPLAYED, e.txId)
-            } catch (e: Exception) {
-                BatchResponseItem(
-                    item.idempotencyKey, BatchItemStatus.FAILED,
-                    error = ErrorResponse(
-                        code = e.javaClass.simpleName,
-                        message = e.message ?: "Unknown error"
-                    )
-                )
-            }
-        }
-        return BatchResponse(results)
-    }
-
     fun getTransaction(tenantId: String, txId: String): TransactionResponse {
         return projectionRepo.findByTxId(tenantId, txId)
             ?: throw TransactionNotFoundException(txId)

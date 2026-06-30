@@ -2,7 +2,7 @@ package com.ledger.api.controller
 
 import com.ledger.api.dto.BatchRequest
 import com.ledger.api.dto.BatchResponse
-import com.ledger.service.TransactionService
+import com.ledger.service.BatchTransactionService
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
@@ -19,13 +19,13 @@ import org.springframework.web.bind.annotation.RestController
  * controller keeps the spec path intact.
  */
 @RestController
-class BatchTransactionController(private val txService: TransactionService) {
+class BatchTransactionController(private val batchService: BatchTransactionService) {
 
     @PostMapping("/v1/transactions:batch")
     fun batchPost(
         @RequestHeader("X-Tenant-Id") tenantId: String,
         @Valid @RequestBody request: BatchRequest
     ): ResponseEntity<BatchResponse> {
-        return ResponseEntity.ok(txService.postBatch(tenantId, request))
+        return ResponseEntity.ok(batchService.postBatch(tenantId, request))
     }
 }
