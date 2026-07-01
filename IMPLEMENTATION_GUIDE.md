@@ -2,47 +2,41 @@
 
 ## What Has Been Implemented
 
-### Core Application (`ledger-api/`)
+### Core Application (repo root)
 
 | Component | Status | Description |
 |-----------|--------|-------------|
 | **Gradle Build** | Done | Kotlin DSL, Spring Boot 3.3.5, Java 21, Gradle wrapper |
 | **Domain Models** | Done | Account, Transaction, Entry, AccountState, IdempotencyRecord, OutboxEvent |
 | **PostgreSQL Schema** | Done | Flyway V1 migration: accounts, account_state, transactions_min, entries, idempotency, outbox |
-| **PostgreSQL Repositories** | Done | JDBC-based: AccountRepository, AccountStateRepository, TransactionRepository, IdempotencyRepository, OutboxRepository |
-| **MongoDB Projection** | Done | TransactionDocument, TransactionProjectionRepository (upsert/query), MongoIndexInitializer |
-| **REST API** | Done | AccountController, TransactionController, IdempotencyController, HealthController (matches OpenAPI spec) |
-| **Core Services** | Done | TransactionService (post, reverse, batch, query), AccountService, IdempotencyService |
-| **Idempotency** | Done | SHA-256 request hashing, unique constraint on (tenant_id, key), replay detection, conflict detection |
+| **PostgreSQL Repositories** | Done | JDBC-based: Account, AccountState, Transaction, Idempotency, Outbox |
+| **MongoDB Projection** | Done | TransactionDocument, TransactionProjectionRepository (upsert/query) |
+| **REST API** | Done | Account, Transaction, Batch, Idempotency, Health controllers (matches OpenAPI spec) |
+| **Core Services** | Done | TransactionService (post, reverse, query), BatchTransactionService (atomic per item), AccountService, IdempotencyService |
+| **Idempotency** | Done | SHA-256 request hashing, unique constraint on (tenant_id, key), replay + conflict detection |
 | **Outbox Pattern** | Done | OutboxPublisher (scheduled poll + Kafka publish), mark-as-published |
-| **Kafka Consumer** | Done | ProjectionConsumer (TransactionPosted → MongoDB upsert, TransactionReversed → status update, DLQ on failure) |
-| **Observability** | Done | Micrometer metrics (posting counter, latency histogram, idempotency hits, outbox lag), structured JSON logging, MDC tenant/trace/txId filter |
-| **Dockerfile** | Done | Multi-stage build (JDK 21 builder → JRE 21 runtime), non-root user, G1GC tuning |
-| **Docker Compose** | Done | Updated with ledger-api service, health-check dependencies on Postgres/Mongo/Kafka |
-| **Unit Tests** | Done | 23 tests: TransactionServiceTest, AccountServiceTest, IdempotencyServiceTest (mockito-kotlin) |
-| **Integration Tests** | Done | Testcontainers-based: AccountIT, LedgerPostingIT, IdempotencyIT, ReversalIT, BatchIT |
-| **CI/CD Workflows** | Done | GitHub Actions: pr-checks.yml, build-and-deploy-staging.yml, release-prod.yml |
-| **k6 Load Tests** | Done | Enhanced: heavy_idempotency.js, heavy_throughput.js, endurance.js |
+| **Kafka Projection Consumer** | Done | ProjectionConsumer (TransactionPosted → MongoDB upsert, TransactionReversed → status update, DLQ on failure) |
+| **Kafka Command Ingestion** | Done | Inbound consumer (`ingest/`) executing PostTransaction/ReverseTransaction/PostBatch commands via the write services; dedicated group, retry/backoff, DLQ, result topic; flag-gated (`COMMAND_INGEST_ENABLED`, off by default) |
+| **Observability** | Done | Micrometer metrics (postings, latency, idempotency hits, outbox lag, command-ingestion counters), structured JSON logging, MDC tenant/trace/txId filter |
+| **Dockerfile** | Done | Multi-stage build (JDK 21 builder → **glibc** JRE 21 runtime; Alpine breaks Snappy), non-root user, G1GC tuning, curl healthcheck |
+| **Docker Compose** | Done | `docker/docker-compose.yml` runs the API + Postgres/Mongo/Kafka/Prometheus/Grafana with health-gated `depends_on`; `docker-compose-test.yml` is infra-only |
+| **Grafana Dashboards** | Done | Two provisioned dashboards (`docker/grafana/dashboards/`): Ledger — Overview and Ledger — JVM & HTTP |
+| **Unit Tests** | Done | 61 tests (`./gradlew unitTest`): service, ingest (CommandHandlerTest), eventing, observability, api |
+| **Integration Tests** | Done | 31 tests via Testcontainers: AccountIT, LedgerPostingIT, IdempotencyIT, ReversalIT, BatchIT, CommandIngestIT |
+| **Kafka Load Generator** | Done | `src/loadtest` — Kafka-client load tool, run via `./gradlew kafkaLoadTest` |
+| **CI Workflows** | Done | `.github/workflows/pr-checks.yml` (PR quality gate) and `build-and-publish.yml` (test + push image to GHCR) |
 
-### Architecture & Design (existing docs)
+### Documentation
 
 | Document | Path |
 |----------|------|
-| ADR-001 Hybrid Write Model | `docs/adr/ADR-001-hybrid-write-model.md` |
-| ADR-002 Idempotency | `docs/adr/ADR-002-idempotency.md` |
-| ADR-003 Kafka Partitioning | `docs/adr/ADR-003-kafka-partitioning.md` |
-| ADR-004 At-Least-Once | `docs/adr/ADR-004-at-least-once.md` |
-| OpenAPI Spec | `docs/api/openapi.yaml` |
-| DB Diagram | `docs/architecture/dbdiagram.dbml` |
-| Index Tuning | `docs/architecture/index-tuning.md` |
-| CI/CD Strategy | `docs/architecture/ci-cd-strategy.md` |
-| Capacity Planning | `docs/architecture/capacity-planning.md` |
-| Nginx Ingress | `docs/architecture/nginx-ingress.md` |
-| Eventing Schema | `docs/eventing/event-schema.v1.json` |
-| Observability | `docs/observability/observability.md` |
-| Security Hardening | `docs/security/security-hardening.md` |
-| Testcontainers Guide | `docs/testing/testcontainers.md` |
-| Runbooks | `docs/runbooks/` |
+| OpenAPI Spec | `docs/openapi.yaml` |
+| DB Diagram | `docs/dbdiagram.dbml` |
+| Kafka eventing & projections | `docs/kafka.md` |
+| Kafka command-ingestion plans | `docs/kafka-command-ingestion.md`, `docs/kafka-command-ingestion-production-plan.md` |
+| Security plan | `docs/security-plan.md` |
+| CI / deployment architecture | `docs/ci-architecture.md` |
+| Testing guide | `TESTING.md` |
 
 ---
 
@@ -51,212 +45,129 @@
 ### Prerequisites
 - Java 21
 - Docker & Docker Compose
-- k6 (for load tests)
 
-### Run Unit Tests (no Docker required)
+### Tests (run from the repo root)
 ```bash
-cd ledger-api
-./gradlew test --tests "com.ledger.unit.*"
+./gradlew unitTest          # unit tests (~5s, no Docker)
+./gradlew integrationTest   # integration tests (Testcontainers → Docker)
+./gradlew test              # unit + integration
 ```
 
-### Run Integration Tests (requires Docker for Testcontainers)
+### Full stack in Docker (app + infra + monitoring)
 ```bash
-cd ledger-api
-./gradlew test --tests "com.ledger.integration.*"
+docker compose -f docker/docker-compose.yml up -d --build
+
+# API        http://localhost:8080  (/healthz, /actuator/prometheus)
+# Prometheus http://localhost:9090
+# Grafana    http://localhost:3000   (admin/admin) — Ledger dashboards pre-provisioned
 ```
 
-### Run All Tests
+### Kafka command-stream load test
 ```bash
-cd ledger-api
-./gradlew test
+# with the stack up and COMMAND_INGEST_ENABLED=true (the docker stack enables it)
+RATE=200 DURATION_SECONDS=120 ./gradlew kafkaLoadTest
 ```
 
-### Start Full Stack Locally
-```bash
-cd docker
-docker compose up -d
-
-# Wait for all services to be healthy, then:
-# API available at http://localhost:8080
-# Grafana at http://localhost:3000 (admin/admin)
-# Prometheus at http://localhost:9090
-```
-
-### Seed Test Data and Run k6
-```bash
-export BASE_URL=http://localhost:8080
-export TENANT=t1
-
-# Seed accounts
-for i in $(seq 1 2000); do
-  curl -s -X POST $BASE_URL/v1/accounts \
-    -H "Content-Type: application/json" \
-    -H "X-Tenant-Id: $TENANT" \
-    -d "{\"name\":\"THR_A$i\",\"type\":\"ASSET\",\"currency\":\"EUR\"}" > /dev/null
-done
-
-# Run heavy idempotency test
-k6 run k6/heavy_idempotency.js
-
-# Run heavy throughput test
-k6 run k6/heavy_throughput.js
-
-# Run endurance (soak) test
-k6 run k6/endurance.js
-```
+The k6 HTTP load scenarios live in the separate **ledger-load-tests** repo.
 
 ---
 
 ## What Requires Manual Setup / Further Implementation
 
-### 1. Kubernetes Deployment (Helm)
+### 1. Security (authentication & authorization)
 
-The Helm chart is defined in `helm/ledger/` but deploying it requires:
+The service is currently **unauthenticated** and `X-Tenant-Id` is a trusted
+header — the top pre-production gap. The phased plan (OIDC auth with tenant
+derived from the token, RBAC, Kafka SASL/SSL + ACLs, TLS, secrets, audit) is in
+`docs/security-plan.md`.
 
-1. **Container Registry**: Push the Docker image to a registry (e.g., GHCR, ECR, GCR)
-   ```bash
-   cd ledger-api
-   ./gradlew bootJar
-   docker build -t ghcr.io/<org>/ledger-api:latest .
-   docker push ghcr.io/<org>/ledger-api:latest
-   ```
-2. **Kubernetes Cluster**: Apply Helm chart with proper values
-   ```bash
-   helm upgrade --install ledger-api helm/ledger \
-     --namespace ledger \
-     --set image.repository=ghcr.io/<org>/ledger-api \
-     --set image.tag=<sha> \
-     --set env.POSTGRES_URL=jdbc:postgresql://<pg-host>:5432/ledger \
-     --set env.MONGO_URI=mongodb://<mongo-host>:27017/ledger \
-     --set env.KAFKA_BOOTSTRAP=<kafka-host>:9092
-   ```
-3. **Managed Databases**: PostgreSQL, MongoDB, and Kafka should be managed services in production (e.g., AWS RDS, Atlas, MSK)
+### 2. Kubernetes Deployment (Helm)
 
-### 2. Secrets Management
+Deployment (Helm chart + kube credentials) is owned by the separate
+**ledger-infra** repo; this app only builds and publishes an image (see
+`docs/ci-architecture.md`). Wiring the deploy pipeline (GitOps or a push-based
+trigger from ledger-infra) is still to do.
 
-- Replace hardcoded credentials in `values.yaml` and `docker-compose.yml` with:
-  - Kubernetes Secrets or External Secrets Operator
-  - HashiCorp Vault or cloud-native secret managers
-  - GitHub Actions secrets for CI/CD
+### 3. Secrets Management
 
-### 3. OpenTelemetry Distributed Tracing
+Replace hardcoded credentials (Postgres `ledger`/`ledger`, Grafana `admin`/`admin`)
+with a secret store (Kubernetes Secrets/External Secrets, Vault, or a cloud
+secret manager) and CI secrets.
 
-The `OTEL_EXPORTER_OTLP_ENDPOINT` is configured but the OpenTelemetry Java agent needs to be added:
+### 4. OpenTelemetry Distributed Tracing
 
-```dockerfile
-# In Dockerfile, add before ENTRYPOINT:
-ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v2.8.0/opentelemetry-javaagent.jar /app/otel-agent.jar
-
-# Then in ENTRYPOINT, add:
-"-javaagent:/app/otel-agent.jar",
-"-Dotel.service.name=ledger-api",
-```
-
-Set up a trace collector (Jaeger, Tempo, or OTLP-compatible backend) and configure the exporter endpoint.
-
-### 4. TLS / mTLS
-
-- Configure TLS termination at the ingress level (see `docs/architecture/nginx-ingress.md`)
-- For service-to-service mTLS, use Istio or Linkerd service mesh
-- Database connections should use TLS in production
+Add the OpenTelemetry Java agent to the Dockerfile and point it at a collector
+(Jaeger/Tempo/OTLP backend).
 
 ### 5. Rate Limiting
 
-Add per-tenant rate limiting as described in the hot-account-contention runbook:
-
-```kotlin
-// Implement a RateLimitingFilter or use Spring Cloud Gateway
-// Configure limits per tenant in application.yml or a config service
-```
+Per-tenant rate limiting (a filter or an API gateway) — see `docs/security-plan.md`.
 
 ### 6. Production Monitoring Alerts
 
-Configure alerting rules in Prometheus/Grafana:
-- `ledger_postings_total{result="concurrency_conflict"}` rate spike
+Add alerting rules on top of the base dashboards:
 - `ledger_outbox_lag_seconds` > threshold
-- `ledger_posting_latency_seconds` p99 > SLO
-- JVM heap usage, GC pause times, connection pool exhaustion
+- `ledger_commands_total{result="dlq"}` > 0
+- `ledger_posting_latency_seconds` / `ledger_command_ingest_latency_seconds` p99 > SLO
+- JVM heap, GC pause, connection-pool exhaustion
 
 ### 7. Database Partitioning (for massive scale)
 
-As described in `docs/architecture/capacity-planning.md`:
-- Partition `transactions_min` and `entries` tables by `tenant_id` using PostgreSQL declarative partitioning
-- Implement periodic archival of old outbox events
-- Add read replicas for query-heavy workloads
+Partition `transactions_min`/`entries` by `tenant_id`, archive old outbox rows,
+add read replicas for query-heavy workloads.
 
 ### 8. Consumer Group Scaling
 
-The Kafka consumer currently runs with concurrency 3. For production:
-- Match consumer concurrency to the number of partitions (128 partitions → can scale up to 128 consumers)
-- Deploy separate consumer-group pods if needed
-- Monitor consumer lag via Kafka metrics
+The projection consumer runs at concurrency 3 and the command consumer at 8
+(configurable). For production, match concurrency to partition count and monitor
+consumer lag.
 
-### 9. Grafana Dashboards
+### 9. Richer Grafana Dashboards & Alerts
 
-The provisioned dashboards in `docker/grafana/dashboards/` should be enhanced with:
-- k6 test result overlays
-- Kafka consumer lag panels
-- PostgreSQL connection pool metrics
-- MongoDB query performance metrics
+The two base dashboards can be extended with Kafka consumer-lag panels, DB
+connection-pool metrics, and alert rules.
 
 ### 10. Contract Testing
 
-Add API contract tests using Spring Cloud Contract or Pact:
-```kotlin
-// Verify OpenAPI spec compliance
-// Add consumer-driven contract tests for Kafka events
-```
+Add API/Kafka contract tests (Spring Cloud Contract or Pact).
 
 ---
 
 ## Project Structure
 
 ```
-ledger-system-design/
-├── ledger-api/                          # Main application
-│   ├── build.gradle.kts                 # Gradle build with all dependencies
-│   ├── settings.gradle.kts
-│   ├── Dockerfile                       # Multi-stage Docker build
-│   ├── gradlew / gradlew.bat           # Gradle wrapper
-│   └── src/
-│       ├── main/
-│       │   ├── kotlin/com/ledger/
-│       │   │   ├── LedgerApplication.kt
-│       │   │   ├── config/              # KafkaConfig, MongoConfig
-│       │   │   ├── domain/model/        # Account, Transaction, Entry, etc.
-│       │   │   ├── api/
-│       │   │   │   ├── controller/      # REST controllers
-│       │   │   │   ├── dto/             # Request/Response DTOs
-│       │   │   │   └── exception/       # Exception classes + GlobalExceptionHandler
-│       │   │   ├── repository/
-│       │   │   │   ├── postgres/        # JDBC repositories
-│       │   │   │   └── mongo/           # MongoDB projection repository
-│       │   │   ├── service/             # Business logic
-│       │   │   ├── eventing/            # OutboxPublisher, ProjectionConsumer
-│       │   │   └── observability/       # LedgerMetrics, TenantFilter
-│       │   └── resources/
-│       │       ├── application.yml
-│       │       └── db/migration/V1__init_schema.sql
-│       └── test/
-│           ├── kotlin/com/ledger/
-│           │   ├── unit/service/        # Unit tests (23 tests)
-│           │   └── integration/         # Integration tests with Testcontainers
-│           └── resources/application-test.yml
+ledger-api/                              # this repo (app at root)
+├── build.gradle.kts                     # Gradle build (app + loadtest source set)
+├── settings.gradle.kts
+├── Dockerfile                           # multi-stage build (glibc JRE runtime)
+├── .dockerignore
+├── docker-compose-test.yml              # infra-only (tests / host dev loop)
+├── gradlew / gradlew.bat
+├── src/
+│   ├── main/kotlin/com/ledger/
+│   │   ├── LedgerApplication.kt
+│   │   ├── config/                      # KafkaConfig, CommandKafkaConfig, MongoConfig
+│   │   ├── domain/model/                # Account, Transaction, Entry, ...
+│   │   ├── api/{controller,dto,exception}
+│   │   ├── repository/{postgres,mongo}
+│   │   ├── service/                      # TransactionService, BatchTransactionService, ...
+│   │   ├── ingest/                       # Kafka command ingestion (consumer, handler, DTOs)
+│   │   ├── eventing/                     # OutboxPublisher, ProjectionConsumer
+│   │   └── observability/                # LedgerMetrics, TenantFilter
+│   ├── main/resources/{application.yml, db/migration/V1__init_schema.sql}
+│   ├── loadtest/kotlin/com/ledger/loadtest/   # Kafka load generator
+│   └── test/kotlin/com/ledger/{unit,integration,e2e}
 ├── docker/
-│   ├── docker-compose.yml               # Full local stack
-│   ├── prometheus/prometheus.yml
-│   └── grafana/                         # Dashboards + provisioning
-├── k6/                                  # Load tests
-│   ├── heavy_idempotency.js             # Heavy idempotency stress test
-│   ├── heavy_throughput.js              # Max throughput test
-│   ├── endurance.js                     # 30-min soak test
-│   ├── baseline.js, spike.js, etc.      # Standard scenarios
-│   └── README.md
-├── .github/workflows/                   # CI/CD pipelines
-│   ├── pr-checks.yml                    # PR quality gate
-│   ├── build-and-deploy-staging.yml     # Main → staging
-│   └── release-prod.yml                 # Tag → production
-├── helm/ledger/                         # Kubernetes Helm chart
-├── docs/                                # Architecture docs, ADRs, runbooks
-└── IMPLEMENTATION_GUIDE.md              # This file
+│   ├── docker-compose.yml               # full stack (app + infra + monitoring)
+│   ├── prometheus.yml
+│   └── grafana/                          # provisioning + dashboards
+├── docs/                                 # kafka.md, security-plan.md, ci-architecture.md, openapi.yaml, ...
+├── .github/workflows/
+│   ├── pr-checks.yml                     # PR quality gate
+│   └── build-and-publish.yml            # main → test + push image to GHCR
+├── README.md
+├── TESTING.md
+└── IMPLEMENTATION_GUIDE.md               # this file
+
+Related repos: ledger-infra (Helm/deploy), ledger-load-tests (k6 scenarios).
 ```
