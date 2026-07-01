@@ -102,14 +102,22 @@ docker compose -f docker/docker-compose.yml up -d --wait
 
 ## Compose files (for E2E and local dev)
 
-| Aspect                | `docker-compose.yml` (dev)         | `docker-compose-test.yml` (lightweight) |
+| Aspect                | `docker/docker-compose.yml` (dev)  | `docker-compose-test.yml` (lightweight) |
 |-----------------------|------------------------------------|------------------------------------------|
 | **Purpose**           | Full local environment + E2E       | Minimal infra (alternative to Testcontainers) |
 | **Services**          | Postgres, Mongo, Kafka, API, Prometheus, Grafana | Postgres, Mongo, Kafka only |
+| **Runs the API?**     | Yes — built from `Dockerfile`      | No — run it on the host (`./gradlew bootRun`) |
 | **Storage**           | Named volumes (persistent)         | tmpfs (ephemeral)                        |
-| **Kafka partitions**  | 128                                | 4                                        |
-| **Auto-create topics**| Disabled (uses kafka-init)         | Enabled                                  |
+| **Kafka partitions**  | 12 (`KAFKA_NUM_PARTITIONS`)        | 4                                        |
+| **Auto-create topics**| Enabled                            | Enabled                                  |
+| **Command ingestion** | Enabled (`COMMAND_INGEST_ENABLED=true`) | Off (default)                       |
 | **Startup time**      | ~45 s (builds API image)           | ~10 s                                    |
+
+> The dev stack runs the API in a container built from the repo-root `Dockerfile`
+> (a **glibc** JRE base — required for Snappy Kafka compression; Alpine/musl fails
+> at runtime). Prometheus scrapes the app and Grafana ships with the Prometheus
+> datasource plus two dashboards (Ledger — Overview, Ledger — JVM & HTTP)
+> pre-provisioned in the "Ledger" folder.
 
 ---
 

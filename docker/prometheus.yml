@@ -1,0 +1,11 @@
+# Scrapes the ledger API's Micrometer/Prometheus endpoint. The app exposes it at
+# /actuator/prometheus (see management.endpoints in application.yml).
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: ledger-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["app:8080"]
