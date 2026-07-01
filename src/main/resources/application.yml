@@ -82,7 +82,26 @@ ledger:
     topic:
       transactions: ledger.transactions.v1
       dlq: ledger.outbox.dlq.v1
+      # Inbound command stream (see docs/kafka-command-ingestion.md). The app
+      # consumes transaction *commands* from `commands`, executing the same
+      # operations as the HTTP write API. Terminal outcomes are published to
+      # `commands-results` (keyed by commandId) so async producers can correlate
+      # success/failure; unprocessable commands are parked on `commands-dlq`.
+      commands: ledger.commands.transactions.v1
+      commands-dlq: ledger.commands.dlq.v1
+      commands-results: ledger.commands.results.v1
     partition-buckets: 128
+    command-ingest:
+      # Ships dormant: enable per-environment once topics exist. Rollback = off.
+      enabled: ${COMMAND_INGEST_ENABLED:false}
+      group-id: ${COMMAND_INGEST_GROUP:ledger-command-ingest-v1}
+      # Keep concurrency <= command topic partition count (32 in prod/staging).
+      concurrency: ${COMMAND_INGEST_CONCURRENCY:8}
+      # Transient failures (DB down, optimistic-lock conflicts) are retried with
+      # capped backoff before being routed to the DLQ. Business/validation errors
+      # are permanent and DLQ'd immediately (no retry).
+      max-retries: ${COMMAND_INGEST_MAX_RETRIES:3}
+      retry-backoff-ms: ${COMMAND_INGEST_BACKOFF_MS:200}
 
 logging:
   level:

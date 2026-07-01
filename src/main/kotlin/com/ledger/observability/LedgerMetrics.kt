@@ -33,6 +33,13 @@ class LedgerMetrics(private val registry: MeterRegistry) {
         .publishPercentiles(0.5, 0.95, 0.99)
         .register(registry)
 
+    // Kafka command-ingestion: end-to-end time from the producer's `issuedAt` to
+    // the command reaching a terminal outcome (handled, replayed, or DLQ'd).
+    private val commandIngestLatencyTimer: Timer = Timer.builder("ledger_command_ingest_latency_seconds")
+        .description("Command ingest latency from issuedAt to terminal processing")
+        .publishPercentiles(0.5, 0.95, 0.99)
+        .register(registry)
+
     private val outboxLag = AtomicLong(0)
 
     init {
@@ -57,5 +64,18 @@ class LedgerMetrics(private val registry: MeterRegistry) {
 
     fun recordOutboxLag(pendingCount: Int) {
         outboxLag.set(pendingCount.toLong())
+    }
+
+    /**
+     * Count a command lifecycle event. `result` is one of
+     * received/succeeded/replayed/failed/retried/dlq. Tags are low-cardinality
+     * (commandType + result), so the series count stays bounded.
+     */
+    fun recordCommand(commandType: String, result: String) {
+        registry.counter("ledger_commands_total", "type", commandType, "result", result).increment()
+    }
+
+    fun recordCommandIngestLatency(duration: Duration) {
+        commandIngestLatencyTimer.record(duration)
     }
 }

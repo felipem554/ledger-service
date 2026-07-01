@@ -33,7 +33,18 @@ ledger:
     topic:
       transactions: ledger.transactions.test.v1
       dlq: ledger.outbox.dlq.test.v1
+      commands: ledger.commands.transactions.test.v1
+      commands-dlq: ledger.commands.dlq.test.v1
+      commands-results: ledger.commands.results.test.v1
     partition-buckets: 16
+    command-ingest:
+      # Enabled in tests so CommandIngestIT exercises the real listener.
+      enabled: true
+      group-id: ledger-command-ingest-test-v1
+      # Testcontainers Kafka auto-creates topics with 1 partition; keep low.
+      concurrency: 2
+      max-retries: 3
+      retry-backoff-ms: 50
 
 logging:
   level:
