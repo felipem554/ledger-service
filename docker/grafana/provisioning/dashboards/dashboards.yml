@@ -1,0 +1,15 @@
+# Loads the JSON dashboards under /etc/grafana/dashboards (mounted from
+# docker/grafana/dashboards) into a "Ledger" folder on startup.
+apiVersion: 1
+
+providers:
+  - name: ledger
+    orgId: 1
+    folder: Ledger
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false
