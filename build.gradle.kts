@@ -61,6 +61,33 @@ dependencyManagement {
     }
 }
 
+// --- Kafka load generator -------------------------------------------------
+// A standalone source set holding the Kafka command-stream load generator
+// (src/loadtest). It reuses the app's command contract (CommandEnvelope, DTOs)
+// and the Kafka Java client already on the classpath, and is run via the
+// `kafkaLoadTest` task below — see ledger-load-tests/README.md.
+sourceSets {
+    create("loadtest") {
+        compileClasspath += sourceSets["main"].output
+        runtimeClasspath += sourceSets["main"].output
+    }
+}
+
+val loadtestImplementation: Configuration by configurations.getting {
+    extendsFrom(configurations.implementation.get())
+}
+
+dependencies {
+    "loadtestImplementation"(sourceSets["main"].output)
+}
+
+tasks.register<JavaExec>("kafkaLoadTest") {
+    group = "verification"
+    description = "Runs the Kafka command-stream load generator (configure via env vars)"
+    classpath = sourceSets["loadtest"].runtimeClasspath
+    mainClass.set("com.ledger.loadtest.KafkaLoadGeneratorKt")
+}
+
 tasks.withType<KotlinCompile> {
     kotlinOptions {
         freeCompilerArgs += "-Xjsr305=strict"
