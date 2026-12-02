@@ -72,10 +72,10 @@ narrow "trigger a workflow" token, never "clone everything".
 ## To wire later
 
 1. **Deploy — in `ledger-infra`.**
-   - Move the Helm deploy + `KUBE_CONFIG_*` into `ledger-infra`'s own workflow.
-   - Trigger it from `ledger-api` via `repository_dispatch` with the new image tag,
-     using a **fine-grained, trigger-only** token (or let image automation bump the
-     tag). The app repo never gains cluster access.
+   - The workflows exist (`deploy-staging.yml`, `release-prod.yml`), but nothing
+     triggers staging automatically yet. Send the `image-published`
+     `repository_dispatch` from this repo with the new image tag, using a
+     **fine-grained, trigger-only** token (or let image automation bump the tag). The app repo never gains cluster access.
    - **North star:** GitOps (Argo CD / Flux) — a controller in the cluster watches
      `ledger-infra` + the registry and reconciles. Then **no** CI holds kube
      credentials at all (pull-based).
@@ -83,6 +83,46 @@ narrow "trigger a workflow" token, never "clone everything".
    - A `workflow_dispatch`/scheduled workflow that takes a target URL and runs the
      suites in `load-tests/`. It needs no cluster credentials. The post-deploy smoke
      test stays in `ledger-infra`.
+3. **Version tags for production.** `release-prod.yml` deploys the image tagged with
+   the release version (`v1.2.0` → `1.2.0`), but this repo only publishes `<sha>` and
+   `latest`. Publish a version tag for the already-built image before the first release.
+
+## Environments and promotion
+
+| Environment | Updated by | Gate |
+|-------------|------------|------|
+| Local | Docker Compose | none |
+| CI | every PR | no human access |
+| Staging (shared URL for client validation and demos) | `main`, once the trigger is wired | PR checks, then smoke test |
+| Production | `v*` tag on `ledger-infra` | manual approval (needs required reviewers on the `production` GitHub environment), post-deploy smoke test |
+
+- `feature/*` → PR to `main`; `main` is always deployable.
+- Every deployment maps to a commit SHA and an immutable image tag. Production reuses
+  the image that was tested, never a rebuild.
+
+### Quality gates (target)
+
+Gates wanted before a build is promoted. Not all are automated yet.
+
+- **Correctness:** idempotency, hot-account concurrency, and outbox publishing tests.
+- **Performance:** k6 baseline budget (p95/p99 latency, error rate); optional nightly stress run.
+- **Security and reliability:** SAST, dependency and secret scanning, migration compatibility checks.
+
+### Staging SLOs to publish (targets not set yet)
+
+API availability (e.g. 99.5%), p95 latency of the core transaction endpoint, error
+rate, and Kafka → projection lag.
+
+### Rollback
+
+Deploys use `helm upgrade --atomic`. To roll back by hand: roll back the Helm release,
+verify API health and lag metrics, then communicate status and ETA. PostgreSQL, Kafka
+and MongoDB are managed separately from the chart.
+
+### Secrets
+
+Never store plain secrets in Git. Prefer an external secret manager. Keep PR pipelines
+read-only where possible and scope deploy pipelines to their target namespace.
 
 ## Note: where the load tooling lives
 

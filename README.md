@@ -175,6 +175,14 @@ folder: *Ledger — Overview* and *Ledger — JVM & HTTP*.
 | [`docs/kafka-command-ingestion.md`](docs/kafka-command-ingestion.md) | Inbound Kafka command ingestion |
 | [`docs/security-plan.md`](docs/security-plan.md) | Phased plan to secure the service (auth, isolation, TLS, audit) |
 | [`docs/ci-architecture.md`](docs/ci-architecture.md) | Multi-repo CI/deploy design (app publishes, infra deploys and smoke-tests) |
+| [`docs/adr/`](docs/adr) | Architecture decisions: write model, idempotency, partitioning, delivery semantics |
+| [`docs/runbooks/`](docs/runbooks) | Runbooks: hot-account contention, outbox lag |
+| [`docs/observability.md`](docs/observability.md) | Metrics, logging, tracing status |
+| [`docs/capacity-planning.md`](docs/capacity-planning.md) | Sizing formulas |
+| [`docs/footprint.md`](docs/footprint.md) | Measured CPU, memory and image size |
+| [`docs/index-tuning.md`](docs/index-tuning.md) | PostgreSQL and MongoDB indexes |
+| [`docs/nginx-ingress.md`](docs/nginx-ingress.md) | Ingress policies |
+| [`docs/security-hardening.md`](docs/security-hardening.md) | Target-state security baseline |
 | [`docs/dbdiagram.dbml`](docs/dbdiagram.dbml) | Data model |
 | [`TESTING.md`](TESTING.md) | Testing guide |
 | [`IMPLEMENTATION_GUIDE.md`](IMPLEMENTATION_GUIDE.md) | Component-by-component walkthrough |
