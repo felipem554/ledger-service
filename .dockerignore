@@ -8,7 +8,7 @@ build
 *.iml
 
 # The k6/Kafka load tests are their own thing — not part of the app image.
-ledger-load-tests
+load-tests
 
 # Local helper/docs files
 COMMIT_PLAN.md

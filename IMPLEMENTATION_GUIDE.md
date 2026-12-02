@@ -68,7 +68,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 RATE=200 DURATION_SECONDS=120 ./gradlew kafkaLoadTest
 ```
 
-The k6 HTTP load scenarios live in the separate **ledger-load-tests** repo.
+The k6 HTTP load scenarios live in `load-tests/k6` (see `load-tests/README.md`).
 
 ---
 
@@ -157,6 +157,7 @@ ledger-api/                              # this repo (app at root)
 │   ├── main/resources/{application.yml, db/migration/V1__init_schema.sql}
 │   ├── loadtest/kotlin/com/ledger/loadtest/   # Kafka load generator
 │   └── test/kotlin/com/ledger/{unit,integration,e2e}
+├── load-tests/                           # k6 HTTP scenarios + load-testing guide
 ├── docker/
 │   ├── docker-compose.yml               # full stack (app + infra + monitoring)
 │   ├── prometheus.yml
@@ -169,5 +170,5 @@ ledger-api/                              # this repo (app at root)
 ├── TESTING.md
 └── IMPLEMENTATION_GUIDE.md               # this file
 
-Related repos: ledger-infra (Helm/deploy), ledger-load-tests (k6 scenarios).
+Related repos: ledger-infra (Helm/deploy).
 ```

@@ -203,7 +203,7 @@ seeding.
 
 Acceptance criteria:
 
-- Add an xk6-kafka build path under `ledger-load-tests`.
+- Add an xk6-kafka build path under `load-tests/`.
 - Add `common-kafka.js` with command production helpers.
 - Port throughput, spike, batch, and endurance write paths to Kafka.
 - Keep account setup and read-after-write verification over HTTP.

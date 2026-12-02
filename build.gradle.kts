@@ -65,7 +65,7 @@ dependencyManagement {
 // A standalone source set holding the Kafka command-stream load generator
 // (src/loadtest). It reuses the app's command contract (CommandEnvelope, DTOs)
 // and the Kafka Java client already on the classpath, and is run via the
-// `kafkaLoadTest` task below — see ledger-load-tests/README.md.
+// `kafkaLoadTest` task below — see load-tests/README.md.
 sourceSets {
     create("loadtest") {
         compileClasspath += sourceSets["main"].output

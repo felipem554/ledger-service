@@ -153,7 +153,7 @@ See [`TESTING.md`](TESTING.md) for the full pyramid (unit / integration / E2E).
 
 ## Load testing
 
-Two suites under [`ledger-load-tests/`](ledger-load-tests/README.md):
+Two suites under [`load-tests/`](load-tests/README.md):
 
 - **Kafka command stream** (primary write-path test) — a JVM load generator using
   the Kafka client. With the stack up: `./gradlew kafkaLoadTest`.
@@ -174,7 +174,7 @@ folder: *Ledger — Overview* and *Ledger — JVM & HTTP*.
 | [`docs/kafka.md`](docs/kafka.md) | Outbound eventing & projections |
 | [`docs/kafka-command-ingestion.md`](docs/kafka-command-ingestion.md) | Inbound Kafka command ingestion |
 | [`docs/security-plan.md`](docs/security-plan.md) | Phased plan to secure the service (auth, isolation, TLS, audit) |
-| [`docs/ci-architecture.md`](docs/ci-architecture.md) | Multi-repo CI/deploy design (app publishes, infra deploys, load-tests verify) |
+| [`docs/ci-architecture.md`](docs/ci-architecture.md) | Multi-repo CI/deploy design (app publishes, infra deploys and smoke-tests) |
 | [`docs/dbdiagram.dbml`](docs/dbdiagram.dbml) | Data model |
 | [`TESTING.md`](TESTING.md) | Testing guide |
 | [`IMPLEMENTATION_GUIDE.md`](IMPLEMENTATION_GUIDE.md) | Component-by-component walkthrough |

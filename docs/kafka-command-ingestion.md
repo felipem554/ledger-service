@@ -13,7 +13,7 @@ This is an *inbound* (write-driving) path and is distinct from the existing
 
 Today the only way to drive a write into the ledger is an HTTP request
 (`POST /v1/transactions`, `:batch`, `:reverse`). The k6 load suite
-(`ledger-load-tests/`) hammers those endpoints over HTTP.
+(`load-tests/`) hammers those endpoints over HTTP.
 
 We want the application to also **consume commands from a Kafka topic** and
 perform the same operations, so that:
@@ -292,12 +292,12 @@ k6 speaks HTTP, not the Kafka protocol natively. Three options:
 |--------|-----|------|------|----------------|
 | **A. xk6-kafka** | Build a custom k6 binary with the `xk6-kafka` extension; scripts produce JSON commands to the topic | Keeps k6 ergonomics, thresholds, staging stages; reuses `transfer()` payload builders from `common.js` | Requires a custom k6 build in CI/Docker; assertions become async (no per-request status) | **Primary** |
 | **B. kafka-producer-perf-test** | Pre-generate a command file, replay with the bundled Kafka perf tool | Zero new code, max raw produce throughput | Can't build realistic per-tenant/per-account payloads or mixed workloads easily | Sanity/throughput-ceiling only |
-| **C. JVM producer harness** | Small Kotlin/Java producer in `ledger-load-tests/` | Full control, reuse DTOs | New harness to maintain, separate from k6 | Fallback if A is painful |
+| **C. JVM producer harness** | Small Kotlin/Java producer in `load-tests/` | Full control, reuse DTOs | New harness to maintain, separate from k6 | Fallback if A is painful |
 
 **Recommended approach (Option A):**
 
 1. Add an `xk6-kafka`-based build (Dockerfile / Make target) under
-   `ledger-load-tests/`.
+   `load-tests/`.
 2. New `common-kafka.js`: a `produceCommand(envelope)` helper that wraps a
    command around the existing `transfer(a1, a2, amount)` payload, sets key =
    `tenantId`, and produces to `ledger.commands.transactions.v1`.
@@ -331,7 +331,7 @@ throughput on identical hardware.
 3. **Phase 2 — enable in test/staging.** Flip the flag in non-prod. Run the
    equivalence test (§10.6) and a small Kafka load run.
 4. **Phase 3 — load-test migration.** Land Option A; run baseline & heavy
-   scenarios over Kafka; capture results in `ledger-load-tests/baselines/`.
+   scenarios over Kafka; capture results in `load-tests/baselines/`.
 5. **Phase 4 — production enablement.** Enable behind the flag; monitor lag, DLQ,
    ingest latency; tune partitions/concurrency.
 
