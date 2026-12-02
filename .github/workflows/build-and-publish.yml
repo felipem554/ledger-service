@@ -5,7 +5,8 @@ name: Build & Publish Image
 #
 #   - Deployment is owned by the ledger-infra repo (which holds the Helm chart and
 #     the kube credentials).
-#   - Post-deploy verification is owned by the ledger-load-tests repo.
+#   - Post-deploy smoke tests also run from ledger-infra. The load suites live here
+#     in load-tests/ and are run on demand, not by this workflow.
 #
 # The contract between repos is the published image tag (+ a future dispatch
 # event), never a cross-repo checkout. See docs/ci-architecture.md.

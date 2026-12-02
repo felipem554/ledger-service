@@ -1,16 +1,17 @@
 # CI / Deployment Architecture (multi-repo)
 
-How the three repositories fit together, and why the app repo does **not** deploy.
+How the two repositories fit together, and why the app repo does **not** deploy.
 
-## The three repos
+## The two repos
 
 | Repo | Owns | Holds secrets |
 |------|------|---------------|
-| **ledger-api** (this repo) | The application: build, test, and **publish a container image** | GHCR publish only (built-in `GITHUB_TOKEN`) |
-| **ledger-infra** | Deployment: Helm chart, Kubernetes manifests, environments | **Cluster / kube credentials** |
-| **ledger-load-tests** | Verification: k6 scenarios (and Kafka load generator) | Target URLs only |
+| **ledger-api** (this repo) | The application: build, test, and **publish a container image**. Also holds the load suites (`load-tests/`, `src/loadtest`) | GHCR publish only (built-in `GITHUB_TOKEN`) |
+| **ledger-infra** | Deployment: Helm chart, Kubernetes manifests, environments, post-deploy smoke test | **Cluster / kube credentials** |
 
-Three repos is the right separation. The problem to avoid is *wiring* them so that
+Two repos is the right separation: the boundary that matters is who holds cluster
+credentials. Load tests live with the API they exercise, so a contract change and its
+scenario change land in one PR. The problem to avoid is *wiring* them so that
 one repo reaches into another's files or credentials.
 
 ## Principle: artifacts & events, not cross-repo checkouts
@@ -20,7 +21,7 @@ checking out each other's source. Concretely:
 
 - `ledger-api` builds and pushes `ghcr.io/<owner>/ledger-api:<sha>`. Done.
 - `ledger-infra` deploys that tag (it owns the chart *and* the kube credentials).
-- `ledger-load-tests` runs against a deployed URL, triggered on demand.
+- The load suites in `load-tests/` run against any target URL, on demand.
 
 Why this matters:
 
@@ -30,21 +31,21 @@ Why this matters:
   action, or a malicious dependency.
 - **Loose coupling.** The contract is a stable image tag, not file paths. Any repo
   can restructure internally without breaking another's pipeline.
-- **Clear ownership.** Build failures are the app's; deploy failures are infra's;
-  smoke failures are load-tests'.
+- **Clear ownership.** Build failures are the app's; deploy and smoke failures are
+  infra's.
 
 ### Anti-pattern (what we deliberately removed)
 
 The app pipeline previously checked out `ledger-infra` (for the Helm chart) and
-`ledger-load-tests` (for k6) with a broad `CI_REPOS_TOKEN` PAT, and ran `helm`
+the former `ledger-load-tests` repo (for k6) with a broad `CI_REPOS_TOKEN` PAT, and ran `helm`
 with `KUBE_CONFIG_STAGING`. That coupled the app to the other repos' layouts and
 put cluster credentials in the app repo. Removed in favour of the flow below.
 
 ## Target flow
 
 ```
- ledger-api                     ledger-infra                 ledger-load-tests
- ──────────                     ────────────                 ─────────────────
+ ledger-api                     ledger-infra
+ ──────────                     ────────────
  push to main
    │ test
    │ build image
@@ -52,13 +53,13 @@ put cluster credentials in the app repo. Removed in favour of the flow below.
  GHCR  ledger-api:<sha> ──(image tag)──►  deploy (owns KUBE creds)
                                               │  helm upgrade
                                               ▼
-                                           staging ──(target URL)──►  k6 / Kafka
-                                                                       load run
+                                           staging ──►  k6 smoke test
+
+ load-tests/ (k6, Kafka) ──(target URL, on demand)──►  any environment
 ```
 
-The `(image tag)` and `(target URL)` handoffs are one-way and carry no source —
-each hop needs at most a narrow "trigger a workflow" token, never "clone
-everything".
+The `(image tag)` handoff is one-way and carries no source. It needs at most a
+narrow "trigger a workflow" token, never "clone everything".
 
 ## What is implemented now
 
@@ -68,7 +69,7 @@ everything".
   - `.github/workflows/build-and-publish.yml` — on push to `main`: test, then build
     and push the image to GHCR. **No deploy, no kube creds, no cross-repo token.**
 
-## To wire later (owned by the other repos)
+## To wire later
 
 1. **Deploy — in `ledger-infra`.**
    - Move the Helm deploy + `KUBE_CONFIG_*` into `ledger-infra`'s own workflow.
@@ -78,17 +79,15 @@ everything".
    - **North star:** GitOps (Argo CD / Flux) — a controller in the cluster watches
      `ledger-infra` + the registry and reconciles. Then **no** CI holds kube
      credentials at all (pull-based).
-2. **Verify — in `ledger-load-tests`.**
-   - A `workflow_dispatch`/scheduled workflow that takes a target URL and runs k6
-     (smoke) and the load suites. `ledger-infra` triggers it after a successful
-     deploy. Nothing checks this repo out.
+2. **Load runs — in this repo.**
+   - A `workflow_dispatch`/scheduled workflow that takes a target URL and runs the
+     suites in `load-tests/`. It needs no cluster credentials. The post-deploy smoke
+     test stays in `ledger-infra`.
 
-## Note: where the Kafka load generator lives
+## Note: where the load tooling lives
 
-The Kafka command-stream load generator currently lives in **ledger-api**
-(`src/loadtest`) because it reuses the app's command contract DTOs
-(`CommandEnvelope`, `TransactionRequest`) via a Gradle source set — keeping it here
-guarantees the load payloads match the real schema. The k6 HTTP scenarios live in
-**ledger-load-tests**. If we later want all load tooling in one repo, the app's
-command contract should first be published as a small shared artifact so the
-generator can depend on it without living next to the app.
+The Kafka command-stream load generator lives in `src/loadtest` because it reuses the
+app's command contract DTOs (`CommandEnvelope`, `TransactionRequest`) via a Gradle
+source set, which guarantees the load payloads match the real schema. The k6 HTTP
+scenarios live in `load-tests/k6`. They were imported, with history, from the former
+`ledger-load-tests` repo.

@@ -15,6 +15,9 @@ with every VU. No manual pre-seeding is required.
 ## Running
 
 ```bash
+# From the repo root
+cd load-tests
+
 # Set environment variables
 export BASE_URL=http://localhost:8080
 export TENANT=t1

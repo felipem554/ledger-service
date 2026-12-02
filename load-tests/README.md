@@ -60,6 +60,7 @@ The load generator runs from the host in both cases (it talks to the API on
 ## k6 HTTP suite
 
 ```bash
+cd load-tests
 export BASE_URL=http://localhost:8080
 export TENANT=t1
 k6 run k6/smoke.js
