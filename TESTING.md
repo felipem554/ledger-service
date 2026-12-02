@@ -60,6 +60,21 @@ storage), cross-component flows (post → balance → reverse → balance).
 - Docker daemon running on the host
 - ~15-30 s container startup overhead (once per test suite)
 
+**Suites:**
+- `LedgerPostingIT`: balanced/unbalanced posting, balance accumulation, closed-account and currency-mismatch rejection
+- `IdempotencyIT`: replay vs. 409 conflict, no double-count, concurrent keys
+- `ReversalIT`: reverse, balance restored, no double reversal
+- `BatchIT`: `POST /v1/transactions:batch`, replays, per-item rollback
+- `AccountIT`: create/get/list (paginated, filtered)/close, zero balance
+- `CommandIngestIT`: command topic → ledger → results topic (CREATED / REPLAYED / FAILED + DLQ), batch commands
+
+**Not covered yet:**
+- Outbox → Kafka → Mongo projection end to end (only unit tests `OutboxPublisherTest` / `ProjectionConsumerTest`)
+- Cursor stability for `GET /v1/transactions`
+
+**Tip:** poll for async outcomes (e.g. the command results topic) with a bounded
+timeout rather than fixed sleeps.
+
 **Note:** Kafka uses `confluentinc/cp-kafka:7.6.1` (Testcontainers-compatible).
 The dev compose stack uses `apache/kafka:3.8.1` — functionally equivalent.
 
