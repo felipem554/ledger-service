@@ -87,6 +87,27 @@ class ReversalIT : BaseIntegrationTest() {
     }
 
     @Test
+    fun `retrying a successful reversal with the same key should replay it`() {
+        val txId = postTransaction(800)
+        val key = UUID.randomUUID().toString()
+
+        val first = mockMvc.perform(
+            post("/v1/transactions/$txId:reverse")
+                .header("X-Tenant-Id", tenant)
+                .header("Idempotency-Key", key)
+        ).andExpect(status().isCreated).andReturn()
+        val reversalId = objectMapper.readTree(first.response.contentAsString).get("txId").asText()
+
+        mockMvc.perform(
+            post("/v1/transactions/$txId:reverse")
+                .header("X-Tenant-Id", tenant)
+                .header("Idempotency-Key", key)
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.txId").value(reversalId))
+    }
+
+    @Test
     fun `should return 404 for non-existent transaction reversal`() {
         mockMvc.perform(
             post("/v1/transactions/nonexistent-tx:reverse")

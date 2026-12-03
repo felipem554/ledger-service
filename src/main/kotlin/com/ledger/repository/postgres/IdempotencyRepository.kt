@@ -30,18 +30,22 @@ class IdempotencyRepository(private val jdbc: JdbcTemplate) {
         ).firstOrNull()
     }
 
+    /**
+     * Reserves the key. Returns false if the key already exists.
+     *
+     * Uses ON CONFLICT DO NOTHING instead of catching a duplicate-key error: in Postgres a failed
+     * statement aborts the surrounding transaction, so the caller could not read the existing row
+     * afterwards. A concurrent insert of the same key still blocks until the other transaction
+     * finishes, and under READ COMMITTED the caller's next read sees its committed row.
+     */
     fun insert(record: IdempotencyRecord): Boolean {
-        return try {
-            jdbc.update(
-                """INSERT INTO idempotency (tenant_id, key, request_hash, tx_id, status, response_code, response_body, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, now())""",
-                record.tenantId, record.key, record.requestHash, record.txId,
-                record.status.name, record.responseCode, record.responseBody
-            )
-            true
-        } catch (e: org.springframework.dao.DuplicateKeyException) {
-            false
-        }
+        return jdbc.update(
+            """INSERT INTO idempotency (tenant_id, key, request_hash, tx_id, status, response_code, response_body, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, now())
+               ON CONFLICT (tenant_id, key) DO NOTHING""",
+            record.tenantId, record.key, record.requestHash, record.txId,
+            record.status.name, record.responseCode, record.responseBody
+        ) == 1
     }
 
     fun updateResponse(tenantId: String, key: String, txId: String, responseCode: Int, responseBody: String?) {

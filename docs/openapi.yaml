@@ -429,13 +429,13 @@ paths:
           schema: { type: string }
       responses:
         '201':
-          description: Reversal created
+          description: Reversal created, or replayed when retried with the same Idempotency-Key
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TransactionCreatedResponse' }
         '404': { description: Not found }
         '409':
-          description: Conflict
+          description: Already reversed (ALREADY_REVERSED, with a new Idempotency-Key) or idempotency conflict (IDEMPOTENCY_CONFLICT)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
