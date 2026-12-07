@@ -14,6 +14,9 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class IdempotencyIT : BaseIntegrationTest() {
 
@@ -196,6 +199,66 @@ class IdempotencyIT : BaseIntegrationTest() {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.postedBalanceMinor").value(-200))
             .andExpect(jsonPath("$.version").value(20))
+    }
+
+    @Test
+    fun `parallel requests with the same key and payload should post once and replay the rest`() {
+        // Each round fires PARALLEL requests that share one key and body, released together by a latch,
+        // so they race on the idempotency insert. Several rounds make the race reliable to hit.
+        val rounds = 3
+        val parallel = 5 // matches the test Hikari pool size, so all requests hold a connection at once
+        val amount = 70L
+        val body = objectMapper.writeValueAsString(
+            TransactionRequest(
+                currency = "EUR",
+                entries = listOf(
+                    EntryInput(accountId = accountA, direction = Direction.DEBIT, amountMinor = amount),
+                    EntryInput(accountId = accountB, direction = Direction.CREDIT, amountMinor = amount)
+                )
+            )
+        )
+
+        val pool = Executors.newFixedThreadPool(parallel)
+        try {
+            repeat(rounds) { round ->
+                val key = UUID.randomUUID().toString()
+                val start = CountDownLatch(1)
+                val futures = (1..parallel).map {
+                    pool.submit<Pair<Int, String>> {
+                        start.await()
+                        val response = mockMvc.perform(
+                            post("/v1/transactions")
+                                .header("X-Tenant-Id", tenant)
+                                .header("Idempotency-Key", key)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body)
+                        ).andReturn().response
+                        response.status to response.contentAsString
+                    }
+                }
+                start.countDown()
+                val results = futures.map { it.get(30, TimeUnit.SECONDS) }
+
+                val statuses = results.map { it.first }
+                assert(statuses.all { it == 201 }) {
+                    "Round $round: expected every request to get 201 (one post + replays), got $statuses\n" +
+                        results.filter { it.first != 201 }.joinToString("\n") { "${it.first}: ${it.second}" }
+                }
+                val txIds = results.map { objectMapper.readTree(it.second).get("txId").asText() }.toSet()
+                assert(txIds.size == 1) { "Round $round: replays should share one txId, got $txIds" }
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        // Exactly one posting per key: no double-count and no lost posting.
+        mockMvc.perform(
+            get("/v1/accounts/$accountA/balance")
+                .header("X-Tenant-Id", tenant)
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.postedBalanceMinor").value((-amount * rounds).toInt()))
+            .andExpect(jsonPath("$.version").value(rounds))
     }
 
     private fun createAccount(name: String, type: AccountType): String {

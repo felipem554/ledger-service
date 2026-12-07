@@ -35,7 +35,8 @@ class IdempotencyService(private val repo: IdempotencyRepository) {
         val inserted = repo.insert(record)
         if (!inserted) {
             // Race condition: another request inserted first
-            val raceCheck = repo.findByKey(tenantId, key)!!
+            val raceCheck = repo.findByKey(tenantId, key)
+                ?: throw IllegalStateException("Idempotency key '$key' conflicted on insert but was not found")
             if (raceCheck.requestHash == requestHash) {
                 throw IdempotencyReplayException(raceCheck.txId, raceCheck.responseCode, raceCheck.responseBody)
             } else {

@@ -136,16 +136,17 @@ class TransactionService(
         txId: String,
         idempotencyKey: String
     ): TransactionCreatedResponse {
-        // 1. Find original transaction
+        // 1. Check idempotency first, so a retry of a successful reversal replays it
+        //    instead of failing the "already reversed" check below
+        val requestBody = """{"reversalOf":"$txId"}"""
+        idempotencyService.checkAndReserve(tenantId, idempotencyKey, requestBody)
+
+        // 2. Find original transaction
         val original = txRepo.findById(tenantId, txId)
             ?: throw TransactionNotFoundException(txId)
         if (original.status == TransactionStatus.REVERSED) {
             throw TransactionAlreadyReversedException(txId)
         }
-
-        // 2. Check idempotency
-        val requestBody = """{"reversalOf":"$txId"}"""
-        idempotencyService.checkAndReserve(tenantId, idempotencyKey, requestBody)
 
         // 3. Create reversal transaction (swap debits/credits)
         val reversalId = UUID.randomUUID().toString()
