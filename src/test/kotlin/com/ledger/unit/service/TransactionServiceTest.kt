@@ -152,6 +152,29 @@ class TransactionServiceTest {
     }
 
     @Test
+    fun `should update balances in account id order regardless of entry order`() {
+        whenever(idempotencyService.checkAndReserve(any(), any(), any())).thenReturn(null)
+        for (id in listOf("acc-1", "acc-2")) {
+            whenever(accountRepo.findById(tenantId, id)).thenReturn(
+                Account(id, tenantId, id, AccountType.ASSET, "EUR", AccountStatus.OPEN)
+            )
+        }
+        val request = TransactionRequest(
+            currency = "EUR",
+            entries = listOf(
+                EntryInput("acc-2", Direction.DEBIT, 1000),
+                EntryInput("acc-1", Direction.CREDIT, 1000)
+            )
+        )
+
+        service.postTransaction(tenantId, "key-order", request, "{}")
+
+        val order = inOrder(accountStateRepo)
+        order.verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-1"), eq(1000L), any())
+        order.verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-2"), eq(-1000L), any())
+    }
+
+    @Test
     fun `should replay idempotent request`() {
         whenever(idempotencyService.checkAndReserve(any(), any(), any()))
             .thenThrow(IdempotencyReplayException("tx-123", 201, """{"txId":"tx-123"}"""))

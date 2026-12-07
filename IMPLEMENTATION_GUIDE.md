@@ -22,7 +22,7 @@
 | **Docker Compose** | Done | `docker/docker-compose.yml` runs the API + Postgres/Mongo/Kafka/Prometheus/Grafana with health-gated `depends_on`; `docker-compose-test.yml` is infra-only |
 | **Grafana Dashboards** | Done | Two provisioned dashboards (`docker/grafana/dashboards/`): Ledger — Overview and Ledger — JVM & HTTP |
 | **Unit Tests** | Done | 61 tests (`./gradlew unitTest`): service, ingest (CommandHandlerTest), eventing, observability, api |
-| **Integration Tests** | Done | 33 tests via Testcontainers: AccountIT, LedgerPostingIT, IdempotencyIT, ReversalIT, BatchIT, CommandIngestIT |
+| **Integration Tests** | Done | 34 tests via Testcontainers: AccountIT, LedgerPostingIT, IdempotencyIT, ReversalIT, HotAccountIT, BatchIT, CommandIngestIT |
 | **Kafka Load Generator** | Done | `src/loadtest` — Kafka-client load tool, run via `./gradlew kafkaLoadTest` |
 | **CI Workflows** | Done | `.github/workflows/pr-checks.yml` (PR quality gate) and `build-and-publish.yml` (test + push image to GHCR) |
 
