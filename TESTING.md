@@ -64,6 +64,7 @@ storage), cross-component flows (post → balance → reverse → balance).
 - `LedgerPostingIT`: balanced/unbalanced posting, balance accumulation, closed-account and currency-mismatch rejection
 - `IdempotencyIT`: replay vs. 409 conflict, no double-count, concurrent keys, parallel requests racing on the same key (one posting, the rest replay)
 - `ReversalIT`: reverse, balance restored, no double reversal, same-key retry replays
+- `HotAccountIT`: 60 concurrent transfers on one account pair in both directions (more than the connection pool), all post exactly once with no deadlocks
 - `BatchIT`: `POST /v1/transactions:batch`, replays, per-item rollback
 - `AccountIT`: create/get/list (paginated, filtered)/close, zero balance
 - `CommandIngestIT`: command topic → ledger → results topic (CREATED / REPLAYED / FAILED + DLQ), batch commands

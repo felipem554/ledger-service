@@ -89,7 +89,9 @@ class TransactionService(
             txRepo.insertEntries(transaction.entries)
 
             // 5. Update account balances atomically
-            for (entry in transaction.entries) {
+            // Lock account rows in a fixed (accountId) order: two transfers between the same
+            // accounts in opposite directions would otherwise deadlock in Postgres.
+            for (entry in transaction.entries.sortedBy { it.accountId }) {
                 val delta = when (entry.direction) {
                     Direction.DEBIT -> -entry.amountMinor
                     Direction.CREDIT -> entry.amountMinor
@@ -173,7 +175,7 @@ class TransactionService(
         txRepo.insertEntries(reversalEntries)
 
         // 4. Update balances
-        for (entry in reversalEntries) {
+        for (entry in reversalEntries.sortedBy { it.accountId }) { // fixed lock order, see postTransaction
             val delta = when (entry.direction) {
                 Direction.DEBIT -> -entry.amountMinor
                 Direction.CREDIT -> entry.amountMinor
