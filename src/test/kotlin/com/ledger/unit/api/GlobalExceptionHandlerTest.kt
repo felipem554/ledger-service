@@ -19,6 +19,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    fun `should return 503 with Retry-After for busy account`() {
+        val response = handler.handleAccountBusy(AccountBusyException("busy"))
+        assert(response.statusCode == HttpStatus.SERVICE_UNAVAILABLE)
+        assert(response.headers.getFirst("Retry-After") == "1")
+        assert(response.body?.code == "ACCOUNT_BUSY")
+    }
+
+    @Test
     fun `should return 409 for concurrency conflict`() {
         val response = handler.handleConcurrencyConflict(
             ConcurrencyConflictException("Optimistic lock failed")

@@ -40,6 +40,16 @@ class LedgerMetrics(private val registry: MeterRegistry) {
         .publishPercentiles(0.5, 0.95, 0.99)
         .register(registry)
 
+    // Time a write waited in AccountWriteGate for its accounts' write slots.
+    private val writeGateWaitTimer: Timer = Timer.builder("ledger_write_gate_wait_seconds")
+        .description("Time a write waited for per-account write slots before taking a DB connection")
+        .publishPercentiles(0.5, 0.95, 0.99)
+        .register(registry)
+
+    private val writeGateTimeoutCounter: Counter = Counter.builder("ledger_write_gate_timeouts_total")
+        .description("Writes rejected because their accounts stayed busy past the acquire timeout")
+        .register(registry)
+
     private val outboxLag = AtomicLong(0)
 
     init {
@@ -56,6 +66,14 @@ class LedgerMetrics(private val registry: MeterRegistry) {
 
     fun recordPostingLatency(nanos: Long) {
         postingLatencyTimer.record(Duration.ofNanos(nanos))
+    }
+
+    fun recordWriteGateWait(nanos: Long) {
+        writeGateWaitTimer.record(Duration.ofNanos(nanos))
+    }
+
+    fun recordWriteGateTimeout() {
+        writeGateTimeoutCounter.increment()
     }
 
     fun recordIdempotencyHit() {

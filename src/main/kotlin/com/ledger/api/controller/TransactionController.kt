@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.ledger.api.dto.*
 import com.ledger.api.exception.IdempotencyReplayException
 import com.ledger.service.TransactionService
+import com.ledger.service.TransactionWriteService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -14,6 +15,7 @@ import java.time.Instant
 @RequestMapping("/v1/transactions")
 class TransactionController(
     private val txService: TransactionService,
+    private val writeService: TransactionWriteService,
     private val objectMapper: ObjectMapper
 ) {
 
@@ -25,7 +27,7 @@ class TransactionController(
     ): ResponseEntity<TransactionCreatedResponse> {
         return try {
             val rawBody = objectMapper.writeValueAsString(request)
-            val response = txService.postTransaction(tenantId, idempotencyKey, request, rawBody)
+            val response = writeService.postTransaction(tenantId, idempotencyKey, request, rawBody)
             ResponseEntity.status(HttpStatus.CREATED).body(response)
         } catch (e: IdempotencyReplayException) {
             if (e.responseBody != null) {
@@ -66,7 +68,7 @@ class TransactionController(
         @PathVariable txId: String
     ): ResponseEntity<TransactionCreatedResponse> {
         return try {
-            val response = txService.reverseTransaction(tenantId, txId, idempotencyKey)
+            val response = writeService.reverseTransaction(tenantId, txId, idempotencyKey)
             ResponseEntity.status(HttpStatus.CREATED).body(response)
         } catch (e: IdempotencyReplayException) {
             if (e.responseBody != null) {

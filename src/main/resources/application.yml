@@ -75,6 +75,13 @@ management:
       show-details: always
 
 ledger:
+  # Per-account write limit, applied before a write takes a DB connection
+  # (see AccountWriteGate and docs/adr/ADR-005-per-account-write-gate.md).
+  write-gate:
+    enabled: ${WRITE_GATE_ENABLED:true}
+    permits-per-account: ${WRITE_GATE_PERMITS:4}
+    stripes: ${WRITE_GATE_STRIPES:1024}
+    acquire-timeout-ms: ${WRITE_GATE_TIMEOUT_MS:10000}
   outbox:
     poll-interval-ms: ${OUTBOX_POLL_MS:200}
     batch-size: ${OUTBOX_BATCH_SIZE:100}

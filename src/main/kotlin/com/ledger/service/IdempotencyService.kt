@@ -11,19 +11,26 @@ import java.security.MessageDigest
 @Service
 class IdempotencyService(private val repo: IdempotencyRepository) {
 
+    /**
+     * Throws [IdempotencyReplayException] or [IdempotencyConflictException] if [key] was already
+     * used. Read-only, so it can run outside a transaction as a fast path for replays;
+     * [checkAndReserve] remains the authoritative check.
+     */
+    fun checkExisting(tenantId: String, key: String, requestBody: String) {
+        val existing = repo.findByKey(tenantId, key) ?: return
+        if (existing.requestHash == sha256(requestBody)) {
+            throw IdempotencyReplayException(existing.txId, existing.responseCode, existing.responseBody)
+        } else {
+            throw IdempotencyConflictException(
+                "Idempotency key '$key' already used with different request payload"
+            )
+        }
+    }
+
     fun checkAndReserve(tenantId: String, key: String, requestBody: String): IdempotencyRecord? {
         val requestHash = sha256(requestBody)
 
-        val existing = repo.findByKey(tenantId, key)
-        if (existing != null) {
-            if (existing.requestHash == requestHash) {
-                throw IdempotencyReplayException(existing.txId, existing.responseCode, existing.responseBody)
-            } else {
-                throw IdempotencyConflictException(
-                    "Idempotency key '$key' already used with different request payload"
-                )
-            }
-        }
+        checkExisting(tenantId, key, requestBody)
 
         val record = IdempotencyRecord(
             tenantId = tenantId,

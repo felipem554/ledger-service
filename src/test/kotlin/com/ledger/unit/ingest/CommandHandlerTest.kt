@@ -6,13 +6,14 @@ import com.ledger.api.dto.BatchResponse
 import com.ledger.api.dto.BatchResponseItem
 import com.ledger.api.dto.BatchItemStatus
 import com.ledger.api.dto.TransactionCreatedResponse
+import com.ledger.api.exception.AccountBusyException
 import com.ledger.api.exception.ConcurrencyConflictException
 import com.ledger.api.exception.IdempotencyReplayException
 import com.ledger.api.exception.UnbalancedTransactionException
 import com.ledger.domain.model.TransactionStatus
 import com.ledger.ingest.*
 import com.ledger.service.BatchTransactionService
-import com.ledger.service.TransactionService
+import com.ledger.service.TransactionWriteService
 import jakarta.validation.Validation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -23,7 +24,7 @@ import java.time.Instant
 
 class CommandHandlerTest {
 
-    private lateinit var txService: TransactionService
+    private lateinit var txService: TransactionWriteService
     private lateinit var batchService: BatchTransactionService
     private lateinit var handler: CommandHandler
 
@@ -99,6 +100,16 @@ class CommandHandlerTest {
     fun `concurrency conflict is classified as retryable`() {
         whenever(txService.postTransaction(any(), any(), any(), any()))
             .thenThrow(ConcurrencyConflictException("lock"))
+
+        assertThrows(RetryableCommandException::class.java) {
+            handler.handle(envelope("PostTransaction", validTransferPayload()))
+        }
+    }
+
+    @Test
+    fun `account busy is classified as retryable`() {
+        whenever(txService.postTransaction(any(), any(), any(), any()))
+            .thenThrow(AccountBusyException("busy"))
 
         assertThrows(RetryableCommandException::class.java) {
             handler.handle(envelope("PostTransaction", validTransferPayload()))

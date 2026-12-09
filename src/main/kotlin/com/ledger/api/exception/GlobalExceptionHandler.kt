@@ -63,6 +63,13 @@ class GlobalExceptionHandler {
         )
     }
 
+    @ExceptionHandler(AccountBusyException::class)
+    fun handleAccountBusy(ex: AccountBusyException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .header("Retry-After", "1")
+            .body(ErrorResponse("ACCOUNT_BUSY", ex.message ?: "Account busy", traceId = MDC.get("traceId")))
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidation(ex: MethodArgumentNotValidException): ResponseEntity<ErrorResponse> {
         val details = ex.bindingResult.fieldErrors.associate { it.field to (it.defaultMessage ?: "invalid") }
