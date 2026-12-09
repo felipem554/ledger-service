@@ -15,11 +15,13 @@ Table accounts {
 Table account_state {
   tenant_id varchar
   account_id varchar
+  shard smallint [note: 'balance = SUM over shards (ADR-006)']
   posted_balance_minor bigint
   version bigint
+  last_tx_id varchar
   updated_at timestamptz
   indexes {
-    (tenant_id, account_id) [pk]
+    (tenant_id, account_id, shard) [pk]
   }
 }
 

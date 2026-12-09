@@ -89,15 +89,7 @@ class TransactionService(
             txRepo.insertEntries(transaction.entries)
 
             // 5. Update account balances atomically
-            // Lock account rows in a fixed (accountId) order: two transfers between the same
-            // accounts in opposite directions would otherwise deadlock in Postgres.
-            for (entry in transaction.entries.sortedBy { it.accountId }) {
-                val delta = when (entry.direction) {
-                    Direction.DEBIT -> -entry.amountMinor
-                    Direction.CREDIT -> entry.amountMinor
-                }
-                accountStateRepo.updateBalance(tenantId, entry.accountId, delta, txId)
-            }
+            applyBalances(tenantId, transaction.entries, txId)
 
             // 6. Write outbox event
             val eventPayload = buildEventPayload(transaction, "TransactionPosted")
@@ -174,13 +166,7 @@ class TransactionService(
         txRepo.insertEntries(reversalEntries)
 
         // 4. Update balances
-        for (entry in reversalEntries.sortedBy { it.accountId }) { // fixed lock order, see postTransaction
-            val delta = when (entry.direction) {
-                Direction.DEBIT -> -entry.amountMinor
-                Direction.CREDIT -> entry.amountMinor
-            }
-            accountStateRepo.updateBalance(tenantId, entry.accountId, delta, reversalId)
-        }
+        applyBalances(tenantId, reversalEntries, reversalId)
 
         // 5. Mark original as reversed
         txRepo.updateStatus(tenantId, txId, TransactionStatus.REVERSED)
@@ -245,6 +231,25 @@ class TransactionService(
             )
         )
         return objectMapper.writeValueAsString(event)
+    }
+
+    /**
+     * Adds each entry to its account's running balance.
+     *
+     * Rows are locked in a fixed (accountId) order: two transfers between the same accounts in
+     * opposite directions would otherwise deadlock in Postgres. Each account gets one balance
+     * shard for the whole transaction, so an account's entries never lock two of its shards in
+     * an arbitrary order.
+     */
+    private fun applyBalances(tenantId: String, entries: List<Entry>, txId: String) {
+        val shardByAccount = entries.map { it.accountId }.distinct().associateWith { accountStateRepo.pickShard() }
+        for (entry in entries.sortedBy { it.accountId }) {
+            val delta = when (entry.direction) {
+                Direction.DEBIT -> -entry.amountMinor
+                Direction.CREDIT -> entry.amountMinor
+            }
+            accountStateRepo.updateBalance(tenantId, entry.accountId, shardByAccount.getValue(entry.accountId), delta, txId)
+        }
     }
 
     companion object {

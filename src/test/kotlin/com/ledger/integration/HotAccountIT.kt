@@ -9,6 +9,7 @@ import com.ledger.domain.model.Direction
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
@@ -25,6 +26,7 @@ class HotAccountIT : BaseIntegrationTest() {
 
     @Autowired lateinit var mockMvc: MockMvc
     @Autowired lateinit var objectMapper: ObjectMapper
+    @Autowired lateinit var jdbc: JdbcTemplate
 
     private val tenant = "test-tenant-hot-${UUID.randomUUID()}"
 
@@ -76,6 +78,13 @@ class HotAccountIT : BaseIntegrationTest() {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.postedBalanceMinor").value(-expectedA))
             .andExpect(jsonPath("$.version").value(requests))
+
+        // The balance is a sum over shards; 60 postings should have spread over several of them.
+        val shardsUsed = jdbc.queryForObject(
+            "SELECT COUNT(DISTINCT shard) FROM account_state WHERE tenant_id = ? AND account_id = ?",
+            Int::class.java, tenant, a
+        )!!
+        assert(shardsUsed > 1) { "expected postings on several balance shards, got $shardsUsed" }
     }
 
     private fun createAccount(name: String): String {

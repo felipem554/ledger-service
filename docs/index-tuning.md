@@ -8,7 +8,7 @@
 - Support cursor paging for audit/debug reads (not primary history)
 
 ### Recommended indexes
-- `account_state`: PRIMARY KEY (tenant_id, account_id)
+- `account_state`: PRIMARY KEY (tenant_id, account_id, shard); balance reads scan one account's shards via the PK prefix
 - `idempotency`: UNIQUE (tenant_id, key)
 - `transactions_min`: (tenant_id, occurred_at, tx_id) for cursor ordering
 - `entries`: (tenant_id, account_id, created_at, id) for account debug queries
