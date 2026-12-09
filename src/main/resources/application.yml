@@ -79,9 +79,13 @@ ledger:
   # (see AccountWriteGate and docs/adr/ADR-005-per-account-write-gate.md).
   write-gate:
     enabled: ${WRITE_GATE_ENABLED:true}
-    permits-per-account: ${WRITE_GATE_PERMITS:4}
+    # Keep close to balance-shards: each concurrent write can then use its own shard.
+    permits-per-account: ${WRITE_GATE_PERMITS:8}
     stripes: ${WRITE_GATE_STRIPES:1024}
     acquire-timeout-ms: ${WRITE_GATE_TIMEOUT_MS:10000}
+  # Rows each account's running balance is split across (V2__shard_account_state.sql).
+  # Reads sum all shards, so this can be changed without a migration.
+  balance-shards: ${BALANCE_SHARDS:8}
   outbox:
     poll-interval-ms: ${OUTBOX_POLL_MS:200}
     batch-size: ${OUTBOX_BATCH_SIZE:100}

@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 @Component
 class AccountWriteGate(
     @Value("\${ledger.write-gate.enabled:true}") private val enabled: Boolean,
-    @Value("\${ledger.write-gate.permits-per-account:4}") private val permitsPerAccount: Int,
+    @Value("\${ledger.write-gate.permits-per-account:8}") private val permitsPerAccount: Int,
     @Value("\${ledger.write-gate.stripes:1024}") private val stripes: Int,
     @Value("\${ledger.write-gate.acquire-timeout-ms:10000}") private val acquireTimeoutMs: Long,
     private val metrics: LedgerMetrics

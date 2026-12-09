@@ -136,8 +136,9 @@ variables.
 | `KAFKA_BOOTSTRAP` | `localhost:9092` | Kafka bootstrap servers |
 | `DB_POOL_SIZE` | `20` | Hikari max pool size |
 | `WRITE_GATE_ENABLED` | `true` | Queue writes per account in the app before they take a DB connection |
-| `WRITE_GATE_PERMITS` | `4` | Concurrent writes allowed per account (per instance) |
+| `WRITE_GATE_PERMITS` | `8` | Concurrent writes allowed per account (per instance); keep close to `BALANCE_SHARDS` |
 | `WRITE_GATE_TIMEOUT_MS` | `10000` | Max wait for a write slot before `503 ACCOUNT_BUSY` |
+| `BALANCE_SHARDS` | `8` | Rows each account's running balance is split across; balance = their sum |
 | `OUTBOX_POLL_MS` / `OUTBOX_BATCH_SIZE` | `200` / `100` | Outbox publisher cadence |
 | `COMMAND_INGEST_ENABLED` | `false` | Enable the Kafka command consumer |
 | `COMMAND_INGEST_CONCURRENCY` | `8` | Command consumer threads (≤ topic partitions) |

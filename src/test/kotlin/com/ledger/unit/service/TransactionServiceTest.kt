@@ -146,7 +146,7 @@ class TransactionServiceTest {
 
         verify(txRepo).insertTransaction(any())
         verify(txRepo).insertEntries(any())
-        verify(accountStateRepo, times(2)).updateBalance(eq(tenantId), any(), any(), any())
+        verify(accountStateRepo, times(2)).updateBalance(eq(tenantId), any(), any(), any(), any())
         verify(outboxRepo).insert(any())
         verify(idempotencyService).recordSuccess(eq(tenantId), eq("key-5"), any(), eq(201), any())
     }
@@ -170,8 +170,8 @@ class TransactionServiceTest {
         service.postTransaction(tenantId, "key-order", request, "{}")
 
         val order = inOrder(accountStateRepo)
-        order.verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-1"), eq(1000L), any())
-        order.verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-2"), eq(-1000L), any())
+        order.verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-1"), any(), eq(1000L), any())
+        order.verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-2"), any(), eq(-1000L), any())
     }
 
     @Test
@@ -239,6 +239,32 @@ class TransactionServiceTest {
     }
 
     @Test
+    fun `should use one balance shard per account within a transaction`() {
+        whenever(idempotencyService.checkAndReserve(any(), any(), any())).thenReturn(null)
+        for (id in listOf("acc-1", "acc-2")) {
+            whenever(accountRepo.findById(tenantId, id)).thenReturn(
+                Account(id, tenantId, id, AccountType.ASSET, "EUR", AccountStatus.OPEN)
+            )
+        }
+        whenever(accountStateRepo.pickShard()).thenReturn(3, 5)
+        val request = TransactionRequest(
+            currency = "EUR",
+            entries = listOf(
+                EntryInput("acc-1", Direction.DEBIT, 100),
+                EntryInput("acc-2", Direction.CREDIT, 60),
+                EntryInput("acc-1", Direction.CREDIT, 40)
+            )
+        )
+
+        service.postTransaction(tenantId, "key-shards", request, "{}")
+
+        verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-1"), eq(3), eq(-100L), any())
+        verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-1"), eq(3), eq(40L), any())
+        verify(accountStateRepo).updateBalance(eq(tenantId), eq("acc-2"), eq(5), eq(60L), any())
+        verify(accountStateRepo, times(2)).pickShard()
+    }
+
+    @Test
     fun `should wrap optimistic locking failure as concurrency conflict`() {
         whenever(idempotencyService.checkAndReserve(any(), any(), any())).thenReturn(null)
         whenever(accountRepo.findById(tenantId, "acc-1")).thenReturn(
@@ -247,7 +273,7 @@ class TransactionServiceTest {
         whenever(accountRepo.findById(tenantId, "acc-2")).thenReturn(
             Account("acc-2", tenantId, "Liability", AccountType.LIABILITY, "EUR", AccountStatus.OPEN)
         )
-        whenever(accountStateRepo.updateBalance(any(), any(), any(), any()))
+        whenever(accountStateRepo.updateBalance(any(), any(), any(), any(), any()))
             .thenThrow(org.springframework.dao.OptimisticLockingFailureException("version mismatch"))
 
         val request = TransactionRequest(

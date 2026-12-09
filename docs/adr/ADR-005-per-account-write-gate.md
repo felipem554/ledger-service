@@ -14,10 +14,11 @@ same accounts in opposite directions could deadlock.
   completed idempotency keys without queueing, then waits in `AccountWriteGate` for a slot on
   each of the write's accounts **before** `TransactionService` opens the DB transaction.
 - `AccountWriteGate` hashes `(tenant, account)` onto fixed stripes of fair semaphores
-  (`permits-per-account`, default 4) and acquires them in ascending order (no deadlocks).
+  (`permits-per-account`, default 8) and acquires them in ascending order (no deadlocks).
   Waiting longer than `acquire-timeout-ms` (default 10 s) fails with `503 ACCOUNT_BUSY` and
   `Retry-After: 1`; Kafka commands treat it as retryable.
 - `TransactionService` updates balances in account-id order.
+- Balances are split across `balance-shards` rows per account (default 8); see ADR-006.
 
 ## Consequences
 + A hot account can hold at most `permits-per-account` connections per instance, so the rest
