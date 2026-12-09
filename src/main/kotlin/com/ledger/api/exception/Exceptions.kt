@@ -10,6 +10,9 @@ class IdempotencyReplayException(
 
 class ConcurrencyConflictException(message: String) : RuntimeException(message)
 
+/** Too many writes are already queued for the request's accounts; the client should retry. */
+class AccountBusyException(message: String) : RuntimeException(message)
+
 class AccountNotFoundException(accountId: String) : RuntimeException("Account not found: $accountId")
 
 class AccountClosedException(accountId: String) : RuntimeException("Account is closed: $accountId")

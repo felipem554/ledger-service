@@ -7,7 +7,7 @@ import com.ledger.api.exception.IdempotencyReplayException
 import com.ledger.domain.model.Direction
 import com.ledger.domain.model.TransactionStatus
 import com.ledger.service.BatchTransactionService
-import com.ledger.service.TransactionService
+import com.ledger.service.TransactionWriteService
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
@@ -15,7 +15,7 @@ import java.time.Instant
 
 class BatchTransactionServiceTest {
 
-    private lateinit var txService: TransactionService
+    private lateinit var txService: TransactionWriteService
     private lateinit var service: BatchTransactionService
 
     private val tenantId = "unit-tenant"

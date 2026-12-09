@@ -140,8 +140,7 @@ class TransactionService(
     ): TransactionCreatedResponse {
         // 1. Check idempotency first, so a retry of a successful reversal replays it
         //    instead of failing the "already reversed" check below
-        val requestBody = """{"reversalOf":"$txId"}"""
-        idempotencyService.checkAndReserve(tenantId, idempotencyKey, requestBody)
+        idempotencyService.checkAndReserve(tenantId, idempotencyKey, reversalRequestBody(txId))
 
         // 2. Find original transaction
         val original = txRepo.findById(tenantId, txId)
@@ -246,5 +245,10 @@ class TransactionService(
             )
         )
         return objectMapper.writeValueAsString(event)
+    }
+
+    companion object {
+        /** The body hashed for a reversal's idempotency key. */
+        fun reversalRequestBody(txId: String) = """{"reversalOf":"$txId"}"""
     }
 }

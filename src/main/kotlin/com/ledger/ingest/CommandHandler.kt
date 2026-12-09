@@ -7,6 +7,7 @@ import com.ledger.api.dto.TransactionRequest
 import com.ledger.api.exception.*
 import com.ledger.service.BatchTransactionService
 import com.ledger.service.TransactionService
+import com.ledger.service.TransactionWriteService
 import jakarta.validation.Validator
 import org.springframework.stereotype.Component
 
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component
  */
 @Component
 class CommandHandler(
-    private val txService: TransactionService,
+    private val txService: TransactionWriteService,
     private val batchService: BatchTransactionService,
     private val objectMapper: ObjectMapper,
     private val validator: Validator
@@ -123,6 +124,8 @@ class CommandHandler(
             PermanentCommandException(e.message ?: e.javaClass.simpleName, e)
         is ConcurrencyConflictException ->
             RetryableCommandException(e.message ?: "Concurrency conflict", e)
+        is AccountBusyException ->
+            RetryableCommandException(e.message ?: "Account busy", e)
         else ->
             RetryableCommandException(e.message ?: e.javaClass.simpleName, e)
     }

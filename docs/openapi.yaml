@@ -372,6 +372,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: Account busy (ACCOUNT_BUSY); too many writes queued for its accounts. Retry after the Retry-After header.
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds to wait before retrying }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '400':
           description: Validation error
           content:
@@ -436,6 +443,13 @@ paths:
         '404': { description: Not found }
         '409':
           description: Already reversed (ALREADY_REVERSED, with a new Idempotency-Key) or idempotency conflict (IDEMPOTENCY_CONFLICT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: Account busy (ACCOUNT_BUSY); too many writes queued for its accounts. Retry after the Retry-After header.
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds to wait before retrying }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

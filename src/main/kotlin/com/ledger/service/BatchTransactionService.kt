@@ -8,9 +8,10 @@ import org.springframework.stereotype.Service
 /**
  * Orchestrates batch posting.
  *
- * Each item is delegated to [TransactionService.postTransaction], which is
- * `@Transactional`. Because this is a *separate* bean, the call crosses the
- * Spring AOP proxy boundary, so every item runs in its own transaction: a
+ * Each item is delegated to [TransactionWriteService.postTransaction], which
+ * waits for the item's account write slots and then calls the `@Transactional`
+ * [TransactionService.postTransaction]. Both are *separate* beans, so the call
+ * crosses the Spring AOP proxy boundary and every item runs in its own transaction: a
  * failing item rolls back cleanly without affecting the others, giving true
  * per-item atomicity and idempotency.
  *
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class BatchTransactionService(
-    private val txService: TransactionService,
+    private val txService: TransactionWriteService,
     private val objectMapper: ObjectMapper
 ) {
 

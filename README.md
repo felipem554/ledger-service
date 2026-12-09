@@ -135,6 +135,9 @@ variables.
 | `MONGO_URI` | `mongodb://localhost:27017/ledger` | Read-model DB |
 | `KAFKA_BOOTSTRAP` | `localhost:9092` | Kafka bootstrap servers |
 | `DB_POOL_SIZE` | `20` | Hikari max pool size |
+| `WRITE_GATE_ENABLED` | `true` | Queue writes per account in the app before they take a DB connection |
+| `WRITE_GATE_PERMITS` | `4` | Concurrent writes allowed per account (per instance) |
+| `WRITE_GATE_TIMEOUT_MS` | `10000` | Max wait for a write slot before `503 ACCOUNT_BUSY` |
 | `OUTBOX_POLL_MS` / `OUTBOX_BATCH_SIZE` | `200` / `100` | Outbox publisher cadence |
 | `COMMAND_INGEST_ENABLED` | `false` | Enable the Kafka command consumer |
 | `COMMAND_INGEST_CONCURRENCY` | `8` | Command consumer threads (≤ topic partitions) |
